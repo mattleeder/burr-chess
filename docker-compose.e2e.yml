@@ -1,10 +1,17 @@
+# A separate project name keeps these containers apart from the normal stack's.
+name: burrchess-e2e
+
 services:
-  backend-e2e:
+  backend:
+    image: ${BACKEND_IMAGE:-burrchess-backend:local}
     build: ./backend
     environment:
       - SECRET_KEY=0000000000000000000000000000000000000000000000000000000000000000
-      - ALLOWED_ORIGIN=http://localhost:5174
+      - ALLOWED_ORIGIN=https://localhost
       - ENV=dev
+      # Every test reaches the backend through nginx, so they all share one address.
+      # Test stack only: never set this in docker-compose.yml.
+      - DISABLE_AUTH_RATE_LIMIT=true
       - DSN=file:/app/chess_test.db?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)
     ports:
       - "8080:8080"
@@ -15,15 +22,18 @@ services:
       retries: 5
       start_period: 10s
 
-  playwright:
+  frontend:
+    image: ${FRONTEND_IMAGE:-burrchess-frontend:local}
     build:
       context: ./frontend
-      dockerfile: Dockerfile.e2e
-    environment:
-      - BACKEND_URL=http://backend-e2e:8080
-      - CHROMIUM_PATH=/usr/bin/chromium-browser
+      args:
+        - VITE_API_URL=/api
+    ports:
+      - "80:80"
+      - "443:443"
     volumes:
-      - ./frontend/playwright-report:/app/playwright-report
+      - ./backend/cmd/web/localhost.crt:/etc/nginx/certs/localhost.crt
+      - ./backend/cmd/web/localhost.key:/etc/nginx/certs/localhost.key
     depends_on:
-      backend-e2e:
+      backend:
         condition: service_healthy

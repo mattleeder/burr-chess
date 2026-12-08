@@ -258,6 +258,25 @@ func TestAuthRateLimit_Returns429AfterBurst(t *testing.T) {
 	}
 }
 
+func TestAuthRateLimit_CanBeDisabledForE2E(t *testing.T) {
+	app := newTestApp(t)
+	app.disableAuthRateLimit = true
+
+	handler := app.authRateLimit(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	for range 20 {
+		req := httptest.NewRequest(http.MethodPost, "/login", nil)
+		req.RemoteAddr = "10.0.0.2:1234"
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("status = %d, want 200", rr.Code)
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
 // recoverPanic
 // ---------------------------------------------------------------------------

@@ -7,63 +7,91 @@ on:
     branches: [main]
 
 jobs:
-  backend:
-    name: Backend tests
+  build:
+    name: Build and push images
     runs-on: ubuntu-latest
+    outputs:
+      backend-image: ${{ steps.images.outputs.backend }}
+      frontend-image: ${{ steps.images.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4.2.2
-      - uses: actions/setup-go@v5.5.0
-        with:
-          go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
-      - name: Run tests
-        run: go test ./...
-        working-directory: backend
 
-  frontend:
-    name: Frontend tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4.2.2
-      - uses: actions/setup-node@v4.4.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-        working-directory: frontend
-      - name: Run tests
-        run: npm test
-        working-directory: frontend
-
-  e2e:
-    name: E2E tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4.2.2
       - name: Log in to dhi.io
         uses: docker/login-action@v3.4.0
         with:
           registry: dhi.io
           username: ${{ secrets.DHI_USERNAME }}
           password: ${{ secrets.DHI_TOKEN }}
-      - name: Start backend
-        run: docker compose -f docker-compose.e2e.yml up -d --build --wait backend-e2e
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set image names
+        id: images
+        run: |
+          REPO=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "backend=ghcr.io/$REPO/backend:${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "frontend=ghcr.io/$REPO/frontend:${{ github.sha }}" >> $GITHUB_OUTPUT
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.images.outputs.backend }}
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: ${{ steps.images.outputs.frontend }}
+          build-args: VITE_API_URL=/api
+
+  e2e:
+    name: E2E tests
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_IMAGE: ${{ needs.build.outputs.backend-image }}
+      FRONTEND_IMAGE: ${{ needs.build.outputs.frontend-image }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Start production stack
+        run: docker compose -f docker-compose.e2e.yml up -d --wait frontend
+
       - uses: actions/setup-node@v4.4.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+
       - name: Install dependencies
         run: npm ci
         working-directory: frontend
+
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
         working-directory: frontend
+
       - name: Run E2E tests
         run: npm run e2e
         working-directory: frontend
+        env:
+          E2E_BASE_URL: https://localhost
+
       - name: Upload Playwright report
         if: always()
         uses: actions/upload-artifact@v4.6.2

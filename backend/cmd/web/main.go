@@ -38,6 +38,8 @@ type application struct {
 	sessionManager *scs.SessionManager
 	allowedOrigin  string
 	rateLimiters   sync.Map
+	// disableAuthRateLimit is for the end-to-end test stack only.
+	disableAuthRateLimit bool
 }
 
 const bcryptCost = 14
@@ -164,6 +166,12 @@ func main() {
 		dbTaskQueue:    models.DBTaskQueue,
 		sessionManager: sessionManager,
 		allowedOrigin:  allowedOrigin,
+
+		disableAuthRateLimit: os.Getenv("DISABLE_AUTH_RATE_LIMIT") == "true",
+	}
+
+	if app.disableAuthRateLimit {
+		logger.Warn("login and registration rate limit is disabled")
 	}
 
 	srv := &http.Server{

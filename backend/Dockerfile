@@ -5,9 +5,12 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -o server ./cmd/web
 
+FROM builder AS tester
+RUN CGO_ENABLED=0 go test ./...
+
 FROM scratch
 WORKDIR /app
-COPY --from=builder /app/server .
-COPY --from=builder /app/internal/models/schema.sql ./internal/models/schema.sql
+COPY --from=tester /app/server .
+COPY --from=tester /app/internal/models/schema.sql ./internal/models/schema.sql
 EXPOSE 8080
 CMD ["./server"]

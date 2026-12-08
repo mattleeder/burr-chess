@@ -8,10 +8,11 @@ export default defineConfig({
   workers: 1,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:5174',
+    // The tests run against the stack in docker-compose.e2e.yml, locally and in CI.
+    baseURL: process.env.E2E_BASE_URL ?? 'https://localhost',
+    ignoreHTTPSErrors: true, // needed for the self-signed localhost cert
     trace: 'on-first-retry',
     launchOptions: {
-      executablePath: process.env.CHROMIUM_PATH,
       args: ['--no-sandbox', '--disable-setuid-sandbox'],
     },
   },
@@ -21,13 +22,4 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    // --mode e2e loads .env.e2e which sets VITE_API_URL=/api.
-    // The Vite proxy in vite.config.ts then forwards /api/* to http://localhost:8080.
-    // The backend must be running at :8080 before starting tests.
-    command: 'npm run dev -- --mode e2e --port 5174',
-    url: 'http://localhost:5174',
-    reuseExistingServer: false,
-    timeout: 30_000,
-  },
 })

@@ -38,15 +38,48 @@ Open `https://localhost/` to play.
 
 ## Testing
 
+Frontend unit tests (Vitest), from `frontend/`:
+
 ```powershell
-# Frontend
-cd frontend
 npm test
-
-# Backend
-cd backend
-go test ./...
-
-# End to end (Playwright)
-docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit
 ```
+
+Backend tests, from `backend/`:
+
+```powershell
+go test ./...
+```
+
+### End to end (Playwright)
+
+The tests run in a browser on your machine against the app running in Docker, behind nginx at `https://localhost`. CI runs them the same way.
+
+You need Docker running and signed in to the hardened images registry (`docker login dhi.io`). The test stack uses the same ports as the normal one, so stop that first.
+
+Start the test stack from the repository root:
+
+```powershell
+docker compose -f docker-compose.e2e.yml up --build --wait frontend
+```
+
+Run the tests from `frontend/`. The first two commands are only needed once, or after dependencies change:
+
+```powershell
+npm ci
+```
+
+```powershell
+npx playwright install chromium
+```
+
+```powershell
+npm run e2e
+```
+
+Stop the test stack from the repository root:
+
+```powershell
+docker compose -f docker-compose.e2e.yml down
+```
+
+The test stack sets `DISABLE_AUTH_RATE_LIMIT=true`, because every test reaches the backend from nginx's address and would share one login limit. Never set it anywhere else.
