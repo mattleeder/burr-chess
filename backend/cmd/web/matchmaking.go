@@ -108,6 +108,21 @@ func removePlayerFromWaitingPool(playerID int64, timeFormatInMilliseconds int64,
 	}
 }
 
+// removePlayerFromAllQueues is for logout, which does not say which queue the
+// player is in.
+func removePlayerFromAllQueues(playerID int64) {
+	queueMu.Lock()
+	keys := make([]queueKey, 0, len(queueMap))
+	for key := range queueMap {
+		keys = append(keys, key)
+	}
+	queueMu.Unlock()
+
+	for _, key := range keys {
+		removePlayerFromWaitingPool(playerID, key.timeFormatInMilliseconds, key.incrementInMilliseconds)
+	}
+}
+
 func abs(x int64) int64 {
 	if x < 0 {
 		return -x

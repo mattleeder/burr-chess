@@ -229,8 +229,9 @@ export function QueueTiles() {
   const eventSource = useRef<EventSource>(null)
   const matchFoundState = useRef<MatchFoundState>(null)
   const navigate = useNavigate()
-  const { csrfToken } = useContext(AuthContext)
+  const { csrfToken, isLoggedIn } = useContext(AuthContext)
   const csrfTokenRef = useRef(csrfToken)
+  const wasLoggedInRef = useRef(isLoggedIn)
 
   const queueState: QueueState = {
     waiting,
@@ -254,6 +255,17 @@ export function QueueTiles() {
   useEffect(() => {
     csrfTokenRef.current = csrfToken
   }, [csrfToken])
+
+  // The server drops the player from the queue on logout, so stop searching here too.
+  useEffect(() => {
+    if (wasLoggedInRef.current && !isLoggedIn) {
+      eventSource.current?.close()
+      eventSource.current = null
+      setInQueue(false)
+      setQueueName("")
+    }
+    wasLoggedInRef.current = isLoggedIn
+  }, [isLoggedIn])
 
   useEffect(() => {
     const leaveOnUnmount = async () => {

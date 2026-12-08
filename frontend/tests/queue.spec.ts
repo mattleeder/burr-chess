@@ -99,5 +99,6 @@ test.describe('Queue tiles (authenticated)', () => {
 
     await logout(page)
     await expect(page.getByRole('link', { name: 'Sign In' })).toBeVisible()
+    await expect(page.locator('.loaderSpin')).not.toBeVisible()
   })
 })

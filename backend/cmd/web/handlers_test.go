@@ -246,6 +246,36 @@ func TestLogout_NotLoggedIn(t *testing.T) {
 	}
 }
 
+func TestLogout_RemovesPlayerFromQueues(t *testing.T) {
+	resetMatchmaking(t)
+	ts := newTestServer(t, newTestApp(t).routes())
+	csrf := ts.registerAndLogin(t, "queued_then_gone", "password123")
+
+	timeFormats := []int64{3 * 60_000, 5 * 60_000}
+	for _, timeFormat := range timeFormats {
+		resp := ts.postJSON(t, "/joinQueue", csrf, joinQueueRequest{
+			TimeFormatInMilliseconds: timeFormat,
+			Action:                   "join",
+		})
+		resp.Body.Close()
+		if waitingPoolSize(timeFormat, 0) != 1 {
+			t.Fatalf("precondition: player not queued for %d", timeFormat)
+		}
+	}
+
+	resp := ts.postJSON(t, "/logout", csrf, struct{}{})
+	resp.Body.Close()
+
+	// A matchmaking tick drops players marked for removal.
+	matchPlayers()
+
+	for _, timeFormat := range timeFormats {
+		if got := poolSize(timeFormat, 0); got != 0 {
+			t.Errorf("pool size for %d = %d, want 0 after logout", timeFormat, got)
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
 // account settings
 // ---------------------------------------------------------------------------

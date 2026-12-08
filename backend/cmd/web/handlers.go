@@ -349,6 +349,11 @@ func (app *application) logoutHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Read the playerID before the session goes, or the player stays queued.
+	if app.sessionManager.Exists(r.Context(), "playerID") {
+		removePlayerFromAllQueues(app.sessionManager.GetInt64(r.Context(), "playerID"))
+	}
+
 	app.sessionManager.Destroy(r.Context())
 	w.WriteHeader(http.StatusOK)
 }
